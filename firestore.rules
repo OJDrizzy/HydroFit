@@ -1,0 +1,155 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net: default deny everything
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidDateKey(dateKey) {
+      return dateKey is string && dateKey.size() == 10 && dateKey.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.userId == userId &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+        data.dailyGoalMl is int && data.dailyGoalMl >= 500 && data.dailyGoalMl <= 8000 &&
+        data.primaryUnit in ['ML', 'OZ'] &&
+        data.themePalette in ['OCEAN', 'MINT', 'AMBER', 'CORAL', 'COBALT'] &&
+        data.themeMode in ['SYSTEM', 'LIGHT', 'DARK'] &&
+        data.remindersEnabled is bool &&
+        data.reminderIntervalMinutes is int && data.reminderIntervalMinutes >= 30 && data.reminderIntervalMinutes <= 240 &&
+        data.reminderStartHour is int && data.reminderStartHour >= 0 && data.reminderStartHour <= 23 &&
+        data.reminderEndHour is int && data.reminderEndHour >= 0 && data.reminderEndHour <= 23 &&
+        data.reminderMessage is string && data.reminderMessage.size() >= 1 && data.reminderMessage.size() <= 120 &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidWaterLog(data, userId) {
+      return data.userId == userId &&
+        data.amountMl is int && data.amountMl >= 10 && data.amountMl <= 5000 &&
+        data.effectiveMl is int && data.effectiveMl >= 10 && data.effectiveMl <= 6000 &&
+        data.beverageType in ['WATER', 'ELECTROLYTES', 'TEA', 'SPARKLING'] &&
+        isValidDateKey(data.dateKey) &&
+        (!('note' in data) || (data.note is string && data.note.size() <= 100)) &&
+        data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidWorkoutSession(data, userId) {
+      return data.userId == userId &&
+        data.planId is string && data.planId.size() >= 1 && data.planId.size() <= 64 &&
+        data.planTitle is string && data.planTitle.size() >= 1 && data.planTitle.size() <= 80 &&
+        data.category in ['CARDIO', 'STRENGTH', 'CORE', 'RECOVERY'] &&
+        data.durationSeconds is int && data.durationSeconds >= 1 && data.durationSeconds <= 14400 &&
+        data.exercisesCompleted is int && data.exercisesCompleted >= 1 && data.exercisesCompleted <= 50 &&
+        data.recommendedFluidMl is int && data.recommendedFluidMl >= 0 && data.recommendedFluidMl <= 3000 &&
+        isValidDateKey(data.dateKey) &&
+        data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) &&
+        isValidId(userId) &&
+        incoming().keys().hasAll([
+          'userId', 'displayName', 'dailyGoalMl', 'primaryUnit',
+          'themePalette', 'themeMode', 'remindersEnabled',
+          'reminderIntervalMinutes', 'reminderStartHour', 'reminderEndHour',
+          'reminderMessage', 'createdAt', 'updatedAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'userId', 'displayName', 'dailyGoalMl', 'primaryUnit',
+          'themePalette', 'themeMode', 'remindersEnabled',
+          'reminderIntervalMinutes', 'reminderStartHour', 'reminderEndHour',
+          'reminderMessage', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidUserProfile(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName', 'dailyGoalMl', 'primaryUnit',
+          'themePalette', 'themeMode', 'remindersEnabled',
+          'reminderIntervalMinutes', 'reminderStartHour', 'reminderEndHour',
+          'reminderMessage', 'updatedAt'
+        ]);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      match /waterLogs/{logId} {
+        allow get: if isOwner(userId) && isValidId(logId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+          isValidId(logId) &&
+          incoming().keys().hasAll([
+            'userId', 'amountMl', 'effectiveMl', 'beverageType', 'dateKey', 'createdAt'
+          ]) &&
+          incoming().keys().hasOnly([
+            'userId', 'amountMl', 'effectiveMl', 'beverageType', 'dateKey', 'note', 'createdAt'
+          ]) &&
+          isValidWaterLog(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+          isValidId(logId) &&
+          isValidWaterLog(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'amountMl', 'effectiveMl', 'beverageType', 'dateKey', 'note'
+          ]);
+
+        allow delete: if isOwner(userId) && isValidId(logId);
+      }
+
+      match /workoutSessions/{sessionId} {
+        allow get: if isOwner(userId) && isValidId(sessionId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+          isValidId(sessionId) &&
+          incoming().keys().hasAll([
+            'userId', 'planId', 'planTitle', 'category',
+            'durationSeconds', 'exercisesCompleted', 'recommendedFluidMl',
+            'dateKey', 'createdAt'
+          ]) &&
+          incoming().keys().hasOnly([
+            'userId', 'planId', 'planTitle', 'category',
+            'durationSeconds', 'exercisesCompleted', 'recommendedFluidMl',
+            'dateKey', 'createdAt'
+          ]) &&
+          isValidWorkoutSession(incoming(), userId);
+
+        allow update: if false;
+
+        allow delete: if isOwner(userId) && isValidId(sessionId);
+      }
+    }
+  }
+}

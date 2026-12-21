@@ -1,0 +1,71 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Per-user preferences for hydration goal, measurement unit, customizable theme, and reminder schedule.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID" },
+        "displayName": { "type": "string", "description": "User display name (1-80 chars)" },
+        "dailyGoalMl": { "type": "integer", "description": "Daily hydration target in milliliters (500-8000)" },
+        "primaryUnit": { "type": "string", "enum": ["ML", "OZ"], "description": "Preferred primary display unit" },
+        "themePalette": { "type": "string", "enum": ["OCEAN", "MINT", "AMBER", "CORAL", "COBALT"], "description": "Selected accent color palette" },
+        "themeMode": { "type": "string", "enum": ["SYSTEM", "LIGHT", "DARK"], "description": "Selected light/dark mode" },
+        "remindersEnabled": { "type": "boolean", "description": "Whether hydration reminders are enabled" },
+        "reminderIntervalMinutes": { "type": "integer", "description": "Reminder cadence in minutes (30-240)" },
+        "reminderStartHour": { "type": "integer", "description": "Active window start hour (0-23)" },
+        "reminderEndHour": { "type": "integer", "description": "Active window end hour (0-23)" },
+        "reminderMessage": { "type": "string", "description": "Custom reminder notification body (1-120 chars)" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Creation timestamp written with FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Update timestamp written with FieldValue.serverTimestamp()" }
+      },
+      "required": ["userId", "displayName", "dailyGoalMl", "primaryUnit", "themePalette", "themeMode", "remindersEnabled", "reminderIntervalMinutes", "reminderStartHour", "reminderEndHour", "reminderMessage", "createdAt", "updatedAt"]
+    },
+    "WaterLog": {
+      "title": "WaterLog",
+      "description": "Individual hydration intake record logged by the user.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID" },
+        "amountMl": { "type": "integer", "description": "Raw drink volume in milliliters (10-5000)" },
+        "effectiveMl": { "type": "integer", "description": "Hydration-weighted volume in milliliters (10-6000)" },
+        "beverageType": { "type": "string", "enum": ["WATER", "ELECTROLYTES", "TEA", "SPARKLING"], "description": "Drink type" },
+        "dateKey": { "type": "string", "description": "Local calendar date YYYY-MM-DD" },
+        "note": { "type": "string", "description": "Optional context note (0-100 chars)" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp written with FieldValue.serverTimestamp()" }
+      },
+      "required": ["userId", "amountMl", "effectiveMl", "beverageType", "dateKey", "createdAt"]
+    },
+    "WorkoutSession": {
+      "title": "WorkoutSession",
+      "description": "Completed guided workout record linked to hydration progress.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID" },
+        "planId": { "type": "string", "description": "Identifier of the workout plan" },
+        "planTitle": { "type": "string", "description": "Title of the completed workout plan" },
+        "category": { "type": "string", "enum": ["CARDIO", "STRENGTH", "CORE", "RECOVERY"], "description": "Workout category" },
+        "durationSeconds": { "type": "integer", "description": "Total elapsed workout duration in seconds (1-14400)" },
+        "exercisesCompleted": { "type": "integer", "description": "Number of completed exercises (1-50)" },
+        "recommendedFluidMl": { "type": "integer", "description": "Recommended fluid replacement in milliliters (0-3000)" },
+        "dateKey": { "type": "string", "description": "Local calendar date YYYY-MM-DD" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp written with FieldValue.serverTimestamp()" }
+      },
+      "required": ["userId", "planId", "planTitle", "category", "durationSeconds", "exercisesCompleted", "recommendedFluidMl", "dateKey", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "User preferences document isolated by Firebase Auth UID."
+    },
+    "/users/{userId}/waterLogs/{logId}": {
+      "schema": { "$ref": "#/entities/WaterLog" },
+      "description": "User's daily hydration intake logs isolated under user document."
+    },
+    "/users/{userId}/workoutSessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/WorkoutSession" },
+      "description": "User's completed guided workout sessions isolated under user document."
+    }
+  }
+}

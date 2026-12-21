@@ -1,0 +1,6 @@
+{
+  "name": "HydroFit",
+  "description": "Track daily water intake in ml and oz, get hydration reminders, view weekly charts and monthly stats, follow guided workouts with timers and hydration tips, and sync everything with Google Sign-In.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
